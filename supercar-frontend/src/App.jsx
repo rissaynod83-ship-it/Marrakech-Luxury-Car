@@ -37,12 +37,6 @@ function App() {
   const [lang, setLang] = useState('fr')
   const [dark, setDark] = useState(true)
   const [reservations, setReservations] = useState([])
-  const [showAjouter, setShowAjouter] = useState(false)
-  const [newMarque, setNewMarque] = useState('')
-  const [newModele, setNewModele] = useState('')
-  const [newPrix, setNewPrix] = useState('')
-  const [newAnnee, setNewAnnee] = useState('2024')
-  const [newDesc, setNewDesc] = useState('')
 
   useEffect(()=>{ const saved = localStorage.getItem('mes_reservations'); if(saved) setReservations(JSON.parse(saved)) },[])
 
@@ -55,7 +49,6 @@ function App() {
   const sectionBg = dark ? '#1a1a1a' : '#e9e9e9'
 
   const filtered = voitures.filter(v => (v.marque + ' ' + v.modele).toLowerCase().includes(search.toLowerCase()))
-  const supprimer = (id) => { if(confirm('Supprimer ?')) setVoitures(voitures.filter(v => v.id !== id)) }
   const reserver = (nomV) => { setSelectedCar(nomV); document.getElementById('reserver').scrollIntoView({behavior:'smooth'}) }
 
   const voitureChoisie = voitures.find(v => (v.marque+' '+v.modele) === selectedCar)
@@ -78,16 +71,6 @@ function App() {
     const msg = `Bonjour Marrakech Luxury Car! Je veux réserver:\n🚗 Voiture: ${selectedCar}\n👤 Nom: ${nom}\n📞 Tel: ${telephone}\n📅 Du: ${dateDebut} au ${dateFin}\n📆 Durée: ${nbJours} jours\n💰 Total: ${totalPrix} MAD`
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, '_blank')
     setNom(''); setTelephone(''); setDateDebut(''); setDateFin('')
-  }
-
-  const handleAjouter = (e) => {
-    e.preventDefault()
-    if(!newMarque || !newModele || !newPrix){ alert('Remplir Marque, Modèle, Prix'); return }
-    const nouvelleVoiture = { id: Date.now(), marque: newMarque, modele: newModele, prix: parseInt(newPrix), annee: parseInt(newAnnee), image: '/assets/lamborghini.jpeg', description: newDesc || 'Nouvelle voiture' }
-    setVoitures([nouvelleVoiture, ...voitures])
-    setNewMarque(''); setNewModele(''); setNewPrix(''); setNewDesc('')
-    setShowAjouter(false)
-    alert('Voiture ajoutée ✅')
   }
 
   const supprimerRes = (id) => { const u = reservations.filter(r=>r.id!==id); setReservations(u); localStorage.setItem('mes_reservations', JSON.stringify(u)) }
@@ -137,9 +120,8 @@ function App() {
                   <h5 className="fw-bold">{v.marque} {v.modele}</h5>
                   <p className="fw-bold fs-5 mb-1" style={{color:'#facc15'}}>{v.prix} {t.jour}</p>
                   <p style={{color:subColor, fontSize:'13px'}}>{t.annee}: {v.annee} • {v.description}</p>
-                  <div className="d-flex gap-2 mt-3">
-                    <button onClick={()=>reserver(v.marque+' '+v.modele)} className="btn btn-success flex-fill fw-bold">{t.reserver}</button>
-                    <button onClick={()=>supprimer(v.id)} className="btn btn-danger">{t.supprimer}</button>
+                  <div className="mt-3">
+                    <button onClick={()=>reserver(v.marque+' '+v.modele)} className="btn btn-success w-100 fw-bold">{t.reserver}</button>
                   </div>
                 </div>
               </div>
