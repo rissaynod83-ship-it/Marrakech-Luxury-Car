@@ -58,7 +58,6 @@ function App() {
   const supprimer = (id) => { if(confirm('Supprimer ?')) setVoitures(voitures.filter(v => v.id !== id)) }
   const reserver = (nomV) => { setSelectedCar(nomV); document.getElementById('reserver').scrollIntoView({behavior:'smooth'}) }
 
-  // حساب عدد الأيام و الثمن
   const voitureChoisie = voitures.find(v => (v.marque+' '+v.modele) === selectedCar)
   let nbJours = 0, totalPrix = 0
   if(dateDebut && dateFin && voitureChoisie){
@@ -128,24 +127,6 @@ function App() {
           <input value={search} onChange={(e)=>setSearch(e.target.value)} className="form-control me-2" style={{maxWidth:'400px'}} placeholder={t.chercher} />
           <button className="btn fw-bold" style={{background:'#facc15', color:'black'}}>{t.recherche}</button>
         </div>
-
-        <div className="text-center mb-4">
-          <button onClick={()=>setShowAjouter(!showAjouter)} className="btn fw-bold" style={{background:'#facc15', color:'black'}}>{showAjouter ? t.masquer : t.afficherAjouter}</button>
-        </div>
-
-        {showAjouter && (
-          <form onSubmit={handleAjouter} className="p-4 rounded mb-4 mx-auto" style={{background:cardBg, maxWidth:'700px', border:'2px solid #facc15'}}>
-            <h5 className="text-center mb-3">➕ {t.ajouter}</h5>
-            <div className="row">
-              <div className="col-md-6"><label>{t.marque} *</label><input className="form-control mb-2" value={newMarque} onChange={(e)=>setNewMarque(e.target.value)} placeholder="Ex: Ferrari" /></div>
-              <div className="col-md-6"><label>{t.modele} *</label><input className="form-control mb-2" value={newModele} onChange={(e)=>setNewModele(e.target.value)} placeholder="Ex: 488 GTB" /></div>
-              <div className="col-md-6"><label>{t.prix} *</label><input type="number" className="form-control mb-2" value={newPrix} onChange={(e)=>setNewPrix(e.target.value)} placeholder="Ex: 3500" /></div>
-              <div className="col-md-6"><label>{t.annee}</label><input type="number" className="form-control mb-2" value={newAnnee} onChange={(e)=>setNewAnnee(e.target.value)} /></div>
-              <div className="col-12"><label>{t.description}</label><input className="form-control mb-3" value={newDesc} onChange={(e)=>setNewDesc(e.target.value)} placeholder="Ex: V8, 670ch" /></div>
-            </div>
-            <button className="btn w-100 fw-bold" style={{background:'#25D366', color:'white'}}>{t.ajouterBtn}</button>
-          </form>
-        )}
 
         <div className="row g-4">
           {filtered.map(v => (
