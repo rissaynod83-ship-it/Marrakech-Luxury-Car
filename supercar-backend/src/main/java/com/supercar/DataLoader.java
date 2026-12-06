@@ -16,7 +16,9 @@ public class DataLoader implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        carRepository.deleteAll();
+        if (carRepository.count() > 0) {
+            return; // ne pas écraser les données existantes
+        }
 
         createCar("Audi", "RS6", 2023, 130000, "Black", "/static/assets/audi.rs6.jpeg", "Sportback V8");
         createCar("BMW", "M4", 2023, 95000, "Blue", "/static/assets/bmw.m4.jpeg", "M Power coupe");

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
-import 'bootstrap/dist/css/bootstrap.min.css'
 
 const WHATSAPP_NUMBER = "212714747009"
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
 
 const voituresInit = [
   { id: 1, marque: 'Lamborghini', modele: 'Huracan', prix: 4500, annee: 2023, image: '/assets/lamborghini.jpeg', description: 'V10, 640ch' },
@@ -43,16 +43,54 @@ function App() {
   const [newPrix, setNewPrix] = useState('')
   const [newAnnee, setNewAnnee] = useState('2024')
   const [newDesc, setNewDesc] = useState('')
+  const [contactNom, setContactNom] = useState('')
+  const [contactEmail, setContactEmail] = useState('')
+  const [contactMsg, setContactMsg] = useState('')
+  const [envoiEnCours, setEnvoiEnCours] = useState(false)
+  const [adminToken, setAdminToken] = useState(null)
+  const [serverRes, setServerRes] = useState([])
 
-  useEffect(()=>{ const saved = localStorage.getItem('mes_reservations'); if(saved) setReservations(JSON.parse(saved)) },[])
+  useEffect(()=>{
+    try { const saved = localStorage.getItem('mes_reservations'); if(saved) setReservations(JSON.parse(saved)) }
+    catch { localStorage.removeItem('mes_reservations') }
+  },[])
+
+  // Admin: connexion, déconnexion et chargement des réservations du serveur
+  const connexionAdmin = async () => {
+    const pw = window.prompt('Mot de passe admin')
+    if(!pw) return
+    try {
+      const rep = await fetch(`${API_URL}/api/admin/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pw }),
+      })
+      if(rep.status===429){ alert('Trop de tentatives. Réessayez dans 15 minutes.'); return }
+      if(!rep.ok){ alert('Mot de passe incorrect'); return }
+      setAdminToken(pw)
+    } catch { alert('Serveur indisponible') }
+  }
+  const deconnexionAdmin = () => { setAdminToken(null); setServerRes([]) }
+
+  useEffect(()=>{
+    if(!adminToken) return
+    fetch(`${API_URL}/api/reservations`, { headers: { 'X-Admin-Token': adminToken } })
+      .then(r => r.ok ? r.json() : Promise.reject(new Error('auth')))
+      .then(data => setServerRes(data.map(x => ({
+        id: x.id, voiture: x.carName, nom: x.customerName, telephone: x.phone,
+        dateDebut: x.startDate, dateFin: x.endDate, jours: x.days, total: x.total,
+        dateCreation: x.createdAt ? new Date(x.createdAt).toLocaleString() : '',
+      }))))
+      .catch(() => { setServerRes([]); setAdminToken(null) })
+  }, [adminToken, reservations])
 
   const t = textes[lang]
   const isRTL = lang === 'ar'
-  const bg = dark ? '#0f0f0f' : '#f5f5f5'
-  const cardBg = dark ? '#1e1e1e' : 'white'
+  const bg = dark ? 'radial-gradient(ellipse at top, #1c1c1c 0%, #0a0a0a 65%)' : 'linear-gradient(180deg, #ffffff 0%, #eeeeee 100%)'
+  const cardBg = dark ? '#161616' : '#ffffff'
   const textColor = dark ? 'white' : 'black'
   const subColor = dark ? '#aaa' : '#666'
-  const sectionBg = dark ? '#1a1a1a' : '#e9e9e9'
+  const sectionBg = dark ? '#101010' : '#e4e4e4'
 
   const filtered = voitures.filter(v => (v.marque + ' ' + v.modele).toLowerCase().includes(search.toLowerCase()))
   const supprimer = (id) => { if(confirm('Supprimer ?')) setVoitures(voitures.filter(v => v.id !== id)) }
@@ -68,14 +106,36 @@ function App() {
     else { nbJours = 0; totalPrix = 0 }
   } else if(dateDebut && voitureChoisie){ nbJours = 1; totalPrix = voitureChoisie.prix }
 
-  const handleReserver = (e) => {
+  // نحول رقم الهاتف لصيغة واتساب الدولية (212...)
+  const normaliserTel = (tel) => {
+    const chiffres = (tel || '').replace(/\D/g, '')
+    if (chiffres.startsWith('00')) return chiffres.slice(2)
+    if (chiffres.startsWith('0')) return '212' + chiffres.slice(1)
+    return chiffres
+  }
+
+  const handleReserver = async (e) => {
     e.preventDefault()
-    if(!nom || !selectedCar || !dateDebut){ alert('Remplir tous les champs'); return }
+    if(!nom || !telephone || !selectedCar || !dateDebut){ alert('Remplir tous les champs'); return }
+    if(dateFin && dateFin < dateDebut){ alert('La date de fin doit être après la date de début'); return }
     const nouvelle = { id: Date.now(), voiture: selectedCar, nom, telephone, dateDebut, dateFin, jours: nbJours, total: totalPrix, dateCreation: new Date().toLocaleString() }
     const updated = [nouvelle, ...reservations]
     setReservations(updated)
     localStorage.setItem('mes_reservations', JSON.stringify(updated))
-    setMessageRes(`✅ Réservation enregistrée ! Total: ${totalPrix} MAD`)
+
+    let serveurOk = false
+    try {
+      const rep = await fetch(`${API_URL}/api/reservations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ carName: selectedCar, customerName: nom, phone: telephone, startDate: dateDebut, endDate: dateFin || dateDebut, total: totalPrix }),
+      })
+      serveurOk = rep.ok
+    } catch { serveurOk = false }
+
+    setMessageRes(serveurOk
+      ? `✅ Réservation enregistrée ! Total: ${totalPrix} MAD`
+      : `⚠️ Réservation sauvegardée sur cet appareil seulement (serveur indisponible). Total: ${totalPrix} MAD`)
     const msg = `Bonjour Marrakech Luxury Car! Je veux réserver:\n🚗 Voiture: ${selectedCar}\n👤 Nom: ${nom}\n📞 Tel: ${telephone}\n📅 Du: ${dateDebut} au ${dateFin}\n📆 Durée: ${nbJours} jours\n💰 Total: ${totalPrix} MAD`
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, '_blank')
     setNom(''); setTelephone(''); setDateDebut(''); setDateFin('')
@@ -92,7 +152,24 @@ function App() {
   }
 
   const supprimerRes = (id) => { const u = reservations.filter(r=>r.id!==id); setReservations(u); localStorage.setItem('mes_reservations', JSON.stringify(u)) }
-  const handleContact = (e) => { e.preventDefault(); setMessageContact(t.merciContact) }
+  const handleContact = async (e) => {
+    e.preventDefault()
+    setEnvoiEnCours(true)
+    try {
+      const rep = await fetch(`${API_URL}/api/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: contactNom, email: contactEmail, message: contactMsg }),
+      })
+      if(!rep.ok) throw new Error('bad status')
+      setMessageContact(t.merciContact)
+      setContactNom(''); setContactEmail(''); setContactMsg('')
+    } catch {
+      alert('Message non envoyé. Réessayez ou contactez-nous sur WhatsApp.')
+    } finally {
+      setEnvoiEnCours(false)
+    }
+  }
 
   return (
     <div style={{background:bg, minHeight:'100vh', color:textColor, direction: isRTL ? 'rtl' : 'ltr'}}>
@@ -105,6 +182,7 @@ function App() {
             <a href="#mes-reservations" className="text-white text-decoration-none">📋 {t.mesRes} ({reservations.length})</a>
             <a href="#apropos" className="text-white text-decoration-none">{t.apropos}</a>
             <a href="#contact" className="text-white text-decoration-none">{t.contact}</a>
+            <button onClick={adminToken ? deconnexionAdmin : connexionAdmin} className="btn btn-sm btn-outline-warning">{adminToken ? '🔓 Admin' : '🔐 Admin'}</button>
             <select value={lang} onChange={(e)=>setLang(e.target.value)} className="form-select form-select-sm" style={{width:'90px'}}><option value="fr">🇫🇷 FR</option><option value="ar">🇲🇦 AR</option><option value="en">🇬🇧 EN</option></select>
             <button onClick={()=>setDark(!dark)} className="btn btn-sm fw-bold" style={{background:'#facc15', color:'black'}}>{dark ? '☀️ Light' : '🌙 Dark'}</button>
           </div>
@@ -112,7 +190,8 @@ function App() {
       </nav>
 
       <div className="position-relative text-center d-flex align-items-center justify-content-center" style={{height:'420px', background:'#111', overflow:'hidden'}}>
-        <img src="/assets/lamborghini.jpeg" style={{width:'100%', height:'100%', objectFit:'cover', opacity:0.6}} alt="hero" />
+        <img src="/assets/lamborghini.jpeg" style={{width:'100%', height:'100%', objectFit:'cover', opacity:0.5}} alt="hero" />
+        <div style={{position:'absolute', inset:0, background:'linear-gradient(180deg, rgba(0,0,0,0.1) 0%, rgba(10,10,10,0.95) 100%)'}} />
         <div className="position-absolute w-100 text-white">
           <h1 className="fw-bold display-5" style={{textShadow:'2px 2px 10px black'}}>{t.heroTitle} <span style={{color:'#facc15'}}>Supercar</span></h1>
           <p>{t.heroSub}</p>
@@ -129,11 +208,13 @@ function App() {
           <button className="btn fw-bold" style={{background:'#facc15', color:'black'}}>{t.recherche}</button>
         </div>
 
-        <div className="text-center mb-4">
-          <button onClick={()=>setShowAjouter(!showAjouter)} className="btn fw-bold" style={{background:'#facc15', color:'black'}}>{showAjouter ? t.masquer : t.afficherAjouter}</button>
-        </div>
+        {adminToken && (
+          <div className="text-center mb-4">
+            <button onClick={()=>setShowAjouter(!showAjouter)} className="btn fw-bold" style={{background:'#facc15', color:'black'}}>{showAjouter ? t.masquer : t.afficherAjouter}</button>
+          </div>
+        )}
 
-        {showAjouter && (
+        {adminToken && showAjouter && (
           <form onSubmit={handleAjouter} className="p-4 rounded mb-4 mx-auto" style={{background:cardBg, maxWidth:'700px', border:'2px solid #facc15'}}>
             <h5 className="text-center mb-3">➕ {t.ajouter}</h5>
             <div className="row">
@@ -150,7 +231,7 @@ function App() {
         <div className="row g-4">
           {filtered.map(v => (
             <div className="col-md-4" key={v.id}>
-              <div className="card h-100 border-0 overflow-hidden" style={{background:cardBg, color:textColor, borderRadius:'15px'}}>
+              <div className="card car-card h-100 border-0 overflow-hidden" style={{background:cardBg, color:textColor, borderRadius:'18px', border:'1px solid '+(dark ? '#222' : '#ddd')}}>
                 <img src={v.image} style={{height:'220px', objectFit:'cover', width:'100%'}} alt={v.marque} />
                 <div className="card-body">
                   <h5 className="fw-bold">{v.marque} {v.modele}</h5>
@@ -158,7 +239,7 @@ function App() {
                   <p style={{color:subColor, fontSize:'13px'}}>{t.annee}: {v.annee} • {v.description}</p>
                   <div className="d-flex gap-2 mt-3">
                     <button onClick={()=>reserver(v.marque+' '+v.modele)} className="btn btn-success flex-fill fw-bold">{t.reserver}</button>
-                    <button onClick={()=>supprimer(v.id)} className="btn btn-danger">{t.supprimer}</button>
+                    {adminToken && <button onClick={()=>supprimer(v.id)} className="btn btn-danger">{t.supprimer}</button>}
                   </div>
                 </div>
               </div>
@@ -200,10 +281,10 @@ function App() {
       </div>
 
       <div className="container py-5" id="mes-reservations">
-        <h2 className="text-center fw-bold mb-4">📋 {t.mesRes} <span className="badge bg-success">{reservations.length}</span></h2>
-        {reservations.length===0 ? <p className="text-center" style={{color:subColor}}>{t.aucuneRes}</p> : (
+        <h2 className="text-center fw-bold mb-4">📋 {t.mesRes} <span className="badge bg-success">{(adminToken ? serverRes : reservations).length}</span></h2>
+        {(adminToken ? serverRes : reservations).length===0 ? <p className="text-center" style={{color:subColor}}>{t.aucuneRes}</p> : (
           <div className="row g-3">
-            {reservations.map(r=>(
+            {(adminToken ? serverRes : reservations).map(r=>(
               <div className="col-md-6" key={r.id}>
                 <div className="p-3 rounded" style={{background:cardBg, border:'1px solid #facc15'}}>
                   <h5 style={{color:'#facc15'}}>{r.voiture}</h5>
@@ -211,7 +292,7 @@ function App() {
                   <p className="mb-1">📅 {r.dateDebut} → {r.dateFin} ({r.jours} {t.jours})</p>
                   <p className="mb-1 fw-bold">💰 Total: {r.total} MAD</p>
                   <small style={{color:subColor}}>{r.dateCreation}</small>
-                  <div className="mt-2"><a href={`https://wa.me/${r.telephone.replace(/\s/g,'')}`} target="_blank" className="btn btn-success btn-sm me-2">WhatsApp Client</a><button onClick={()=>supprimerRes(r.id)} className="btn btn-danger btn-sm">Supprimer</button></div>
+                  <div className="mt-2"><a href={`https://wa.me/${normaliserTel(r.telephone)}`} target="_blank" className="btn btn-success btn-sm me-2">WhatsApp Client</a>{!adminToken && <button onClick={()=>supprimerRes(r.id)} className="btn btn-danger btn-sm">Supprimer</button>}</div>
                 </div>
               </div>
             ))}
@@ -242,10 +323,10 @@ function App() {
             </div>
             <div className="col-md-7">
               <form onSubmit={handleContact} className="p-4 rounded" style={{background:cardBg}}>
-                <input className="form-control mb-3" placeholder={t.votreNom} required />
-                <input className="form-control mb-3" placeholder={t.votreEmail} type="email" required />
-                <textarea className="form-control mb-3" rows="4" placeholder={t.votreMessage} required></textarea>
-                <button className="btn w-100 fw-bold" style={{background:'#facc15', color:'black'}}>{t.envoyer}</button>
+                <input className="form-control mb-3" placeholder={t.votreNom} value={contactNom} onChange={(e)=>setContactNom(e.target.value)} required />
+                <input className="form-control mb-3" placeholder={t.votreEmail} type="email" value={contactEmail} onChange={(e)=>setContactEmail(e.target.value)} required />
+                <textarea className="form-control mb-3" rows="4" placeholder={t.votreMessage} value={contactMsg} onChange={(e)=>setContactMsg(e.target.value)} required></textarea>
+                <button disabled={envoiEnCours} className="btn w-100 fw-bold" style={{background:'#facc15', color:'black'}}>{t.envoyer}</button>
                 {messageContact && <div className="alert alert-success mt-3">{messageContact}</div>}
               </form>
             </div>

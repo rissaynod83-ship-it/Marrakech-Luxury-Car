@@ -2,6 +2,9 @@ package com.supercar.controller;
 
 import com.supercar.model.Car;
 import com.supercar.repository.CarRepository;
+import com.supercar.security.AdminAuth;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -12,9 +15,11 @@ import java.util.List;
 public class CarController {
 
     private final CarRepository carRepository;
+    private final AdminAuth adminAuth;
 
-    public CarController(CarRepository carRepository) {
+    public CarController(CarRepository carRepository, AdminAuth adminAuth) {
         this.carRepository = carRepository;
+        this.adminAuth = adminAuth;
     }
 
     @GetMapping
@@ -23,19 +28,24 @@ public class CarController {
     }
 
     @GetMapping("/{id}")
-    public Car getCarById(@PathVariable Long id) {
-        return carRepository.findById(id).orElse(null);
+    public ResponseEntity<Car> getCarById(@PathVariable Long id) {
+        return ResponseEntity.of(carRepository.findById(id));
     }
 
     @PostMapping
-    public Car createCar(@RequestBody Car car) {
-        return carRepository.save(car);
+    public ResponseEntity<Car> createCar(@RequestHeader(value = "X-Admin-Token", required = false) String token,
+                                         @RequestBody Car car) {
+        if (!adminAuth.isValid(token)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        car.setId(null);
+        return ResponseEntity.status(HttpStatus.CREATED).body(carRepository.save(car));
     }
 
     @PutMapping("/{id}")
-    public Car updateCar(@PathVariable Long id, @RequestBody Car carDetails) {
-        Car car = carRepository.findById(id).orElse(null);
-        if (car != null) {
+    public ResponseEntity<Car> updateCar(@RequestHeader(value = "X-Admin-Token", required = false) String token,
+                                         @PathVariable Long id,
+                                         @RequestBody Car carDetails) {
+        if (!adminAuth.isValid(token)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        return carRepository.findById(id).map(car -> {
             car.setBrand(carDetails.getBrand());
             car.setModel(carDetails.getModel());
             car.setYear(carDetails.getYear());
@@ -44,13 +54,16 @@ public class CarController {
             car.setImageUrl(carDetails.getImageUrl());
             car.setDescription(carDetails.getDescription());
             car.setAvailable(carDetails.isAvailable());
-            return carRepository.save(car);
-        }
-        return null;
+            return ResponseEntity.ok(carRepository.save(car));
+        }).orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @DeleteMapping("/{id}")
-    public void deleteCar(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteCar(@RequestHeader(value = "X-Admin-Token", required = false) String token,
+                                          @PathVariable Long id) {
+        if (!adminAuth.isValid(token)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        if (!carRepository.existsById(id)) return ResponseEntity.notFound().build();
         carRepository.deleteById(id);
+        return ResponseEntity.noContent().build();
     }
 }
