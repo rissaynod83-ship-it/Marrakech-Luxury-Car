@@ -11,7 +11,7 @@ const voituresInit = [
   { id: 5, marque: 'Mercedes', modele: 'Classe G', prix: 3500, annee: 2023, image: '/assets/mercedes.g.jpeg', description: 'G-Wagon' },
   { id: 6, marque: 'Mercedes', modele: 'AMG GT', prix: 3000, annee: 2023, image: '/assets/mercedes.jpeg', description: 'AMG V8' },
   { id: 7, marque: 'BMW', modele: 'M4 Competition', prix: 2200, annee: 2023, image: '/assets/bmw.jpeg', description: 'M Power, 510ch' },
-  { id: 8, marque: 'Audi', modele: 'R8', prix: 3200, annee: 2022, image: '/assets/audi.jpeg', description: 'V10 quattro' },
+  { id: 8, marque: 'audi', modele: 'R8', prix: 3200, annee: 2022, image: '/assets/audi.jpeg', description: 'V10 quattro' },
   { id: 9, marque: 'Maserati', modele: 'MC20', prix: 3800, annee: 2023, image: '/assets/maserati.jpeg', description: 'V6 Nettuno' },
   { id: 10, marque: 'Ford', modele: 'Mustang', prix: 1800, annee: 2022, image: '/assets/ford.mustang.jpeg', description: 'V8 5.0' },
   { id: 11, marque: 'Range Rover', modele: 'Autobiography', prix: 2900, annee: 2023, image: '/assets/range.rover.jpeg', description: 'Confort luxe' },
